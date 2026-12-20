@@ -198,7 +198,15 @@
       .main-grid { grid-template-columns: 1fr; display: flex; flex-direction: column; }
       .compass-panel { height: 320px; }
     }
-  </style>
+  
+.compass-container { width: min(340px, 90%); height:auto; aspect-ratio:1; }
+.compass-ring { width:78%; height:78%; }
+.direction-label { z-index:2; }
+.dir-n {top:15%;} .dir-s {bottom:15%;} .dir-e {right:15%;} .dir-w {left:15%;}
+.wind-ring {position:absolute; inset:0; border:1px solid #fb923c66; border-radius:50%; pointer-events:none;}
+.wind-overlay {position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
+@media(max-width:900px){.compass-container{width:250px;} .compass-panel{height:350px;}}
+</style>
 </head>
 <body>
 
@@ -244,6 +252,12 @@
       <div class="compass-panel">
         <div class="compass-container">
           <div class="compass-ring"></div>
+<div class="wind-ring"></div>
+<svg class="wind-overlay" viewBox="0 0 340 340">
+<g id="windPointer" visibility="hidden">
+<g id="windArrow"><path d="M170 5 L170 37 M160 25 L170 39 L180 25" stroke="#fb923c" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="windTag"><rect x="-37" y="-17" width="74" height="34" rx="7" fill="#172033" stroke="#fb923c"/><text id="windTagAngle" y="-2" text-anchor="middle" fill="#fb923c" font-size="12">--°</text><text id="windTagSpeed" y="12" text-anchor="middle" fill="#fff" font-size="11">-- KT</text></g>
+</g></svg>
           <div class="direction-label dir-n">N</div>
           <div class="direction-label dir-e">E</div>
           <div class="direction-label dir-s">S</div>
@@ -277,18 +291,7 @@
           <div id="clock-date" style="font-size: 0.85rem; color: var(--gold); font-weight: 600;">--</div>
         </div>
 
-        <div class="panel">
-          <div class="panel-title">Sistem Durumu</div>
-          <div class="data-row">
-            <span class="data-label">BULUT API</span>
-            <span class="data-value" style="font-size: 0.85rem; color: #4ade80;">THINGSPEAK</span>
-          </div>
-          <div class="data-row">
-            <span class="data-label">KANAL ID</span>
-            <span class="data-value" style="font-size: 0.85rem;">3521886</span>
-          </div>
-        </div>
-      </div>
+        <div class="panel"><div class="panel-title">Rüzgâr Yönü</div><div class="data-row"><span class="data-label">BAŞA GÖRE</span><span id="windAngle" class="data-value" style="color:#fb923c">--°</span></div><div class="data-row"><span class="data-label">DURUM</span><span id="windState">Veri bekleniyor</span></div></div></div>
     </div>
   </div>
 
@@ -332,9 +335,22 @@
               document.getElementById('boatContainer').style.transform = `rotate(0deg)`;
             }
 
-            const tarih = new Date(data.created_at);
+            const relative = data.field6 == null || String(data.field6).trim()==='' ? NaN : Number(data.field6);
+const hdg = data.field5 == null || String(data.field5).trim()==='' ? NaN : Number(data.field5);
+const valid = Number.isFinite(relative) && relative >= 0 && relative <= 360;
+document.getElementById('windAngle').textContent = valid ? Math.round(relative)%360 + '°' : '--°';
+document.getElementById('windState').textContent = valid ? (Number.isFinite(hdg) ? 'Yön alındı' : 'Baş yönü bekleniyor') : 'Veri bekleniyor';
+document.getElementById('windPointer').setAttribute('visibility',valid && Number.isFinite(hdg) ? 'visible':'hidden');
+if(valid && Number.isFinite(hdg)){
+ const a=(hdg+relative)%360, r=a*Math.PI/180;
+ document.getElementById('windArrow').setAttribute('transform',`rotate(${a} 170 170)`);
+ document.getElementById('windTag').setAttribute('transform',`translate(${170+126*Math.sin(r)} ${170-126*Math.cos(r)})`);
+ document.getElementById('windTagAngle').textContent=Math.round(relative)%360+'°';
+ document.getElementById('windTagSpeed').textContent=data.field1 ? windSpeed+' KT':'-- KT';
+}
+const tarih = new Date(data.created_at);
             const saatStr = tarih.toLocaleTimeString('tr-TR');
-            document.getElementById('status').innerText = `Canlı Veri • Son Güncelleme: ${saatStr}`;
+            document.getElementById('status').innerText = `Son kayıt: ${tarih.toLocaleString("tr-TR")}`;
           } else {
             document.getElementById('status').innerText = 'Henüz Veri Yok';
           }
